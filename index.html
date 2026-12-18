@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İkili Mühür — 2 Kişilik 3D Co-op Bulmaca</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating 3D Speech Bubbles & Labels Overlay -->
+  <div id="world-labels"></div>
+
+  <!-- LOBBY / MENU OVERLAY -->
+  <div id="lobby-overlay" class="overlay active">
+    <div class="lobby-card">
+      <div class="logo-badge">ÜCRETSİZ P2P CO-OP • THREE.JS</div>
+      <h1 class="game-title">İKİLİ <span>MÜHÜR</span></h1>
+      <p class="game-subtitle">
+        Tek başına geçilemeyen 4 özel tapınak bölümü. Köprüleri tutun, lazerleri kapatın, enerji küplerini aktarın ve mühürleri birlikte açın.
+      </p>
+
+      <!-- Main Mode Tabs -->
+      <div id="lobby-main-view">
+        <div class="mode-grid">
+          <button id="btn-create-room" class="mode-btn primary-cyan">
+            <span class="mode-icon">🌐</span>
+            <span class="mode-title">Online Oda Kur</span>
+            <span class="mode-desc">1. Oyuncu (Mavi) ol, arkadaşına oda kodunu gönder. Sunucu ücreti yok!</span>
+          </button>
+
+          <button id="btn-show-join" class="mode-btn primary-orange">
+            <span class="mode-icon">🔑</span>
+            <span class="mode-title">Odaya Katıl</span>
+            <span class="mode-desc">2. Oyuncu (Turuncu) olarak arkadaşının verdiği 5 haneli kodu gir.</span>
+          </button>
+        </div>
+
+        <div class="divider"><span>VEYA HEMEN TEST ET</span></div>
+
+        <div class="quick-actions">
+          <button id="btn-dual-tab" class="secondary-btn">
+            🪟 İki Sekmede Multiplayer Test Et
+          </button>
+          <button id="btn-local-coop" class="secondary-btn">
+            ⌨️ Tek Klavye 2 Kişi (WASD + Ok Tuşları)
+          </button>
+        </div>
+      </div>
+
+      <!-- Waiting Room (Host) -->
+      <div id="lobby-host-view" class="sub-panel hidden">
+        <div class="role-pill cyan-pill">Rolün: 1. Oyuncu (Mavi Muhafız)</div>
+        <h3>Oda Hazır! Arkadaşını Bekliyorsun...</h3>
+        <p class="small-note">Bu 5 haneli kodu arkadaşına gönder (veya yan sekmede kendin açıp dene):</p>
+
+        <div class="room-code-box">
+          <span id="host-room-code">-----</span>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-copy-code" class="action-btn">📋 Kodu Kopyala</button>
+          <button id="btn-copy-link" class="action-btn">🔗 Davet Linki</button>
+          <button id="btn-open-second-tab" class="action-btn accent">🪟 2. Oyuncuyu Yan Sekmede Aç</button>
+        </div>
+
+        <div id="host-status-text" class="status-line">P2P ağ bağlantısı kuruluyor...</div>
+        <button id="btn-host-back" class="text-back-btn">← Geri Dön</button>
+      </div>
+
+      <!-- Join Room (Client) -->
+      <div id="lobby-join-view" class="sub-panel hidden">
+        <div class="role-pill orange-pill">Rolün: 2. Oyuncu (Turuncu Muhafız)</div>
+        <h3>Arkadaşının Odasına Bağlan</h3>
+        <p class="small-note">Arkadaşının ekranındaki 5 haneli oda kodunu gir:</p>
+
+        <div class="join-input-row">
+          <input
+            id="join-code-input"
+            type="text"
+            maxlength="5"
+            placeholder="ÖR: K7M4P"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="btn-connect-room" class="action-btn orange-solid">Bağlan →</button>
+        </div>
+
+        <div id="join-status-text" class="status-line"></div>
+        <button id="btn-join-back" class="text-back-btn">← Geri Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="level-pill" id="hud-level-badge">BÖLÜM 1 / 4</div>
+        <div class="level-info">
+          <h2 id="hud-level-title">Karşılıklı Köprüler</h2>
+          <p id="hud-level-hint">Biri plakaya basarken diğeri köprüden geçmeli.</p>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="net-badge" class="net-badge">🟢 P2P Bağlı</div>
+        <div id="role-indicator" class="role-badge cyan">Mavi (P1)</div>
+        <button id="btn-prev-level" class="hud-icon-btn" title="Önceki Bölüm">◀</button>
+        <button id="btn-next-level" class="hud-icon-btn" title="Sonraki Bölüm">▶</button>
+        <button id="btn-reset-level" class="hud-btn" title="Bölümü Sıfırla (R)">↻ Sıfırla (R)</button>
+        <button id="btn-toggle-sound" class="hud-icon-btn" title="Sesi Aç/Kapat">🔊</button>
+        <button id="btn-leave-game" class="hud-icon-btn danger" title="Ana Menü">✕</button>
+      </div>
+    </div>
+
+    <!-- Dual Seal Charge Progress Bar -->
+    <div id="seal-progress-wrap" class="seal-progress hidden">
+      <div class="seal-label">⚡ İKİLİ MÜHÜR ŞARJ OLUYOR — SABİT DURUN!</div>
+      <div class="seal-bar-bg">
+        <div id="seal-bar-fill" class="seal-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Toast / Event Banner -->
+    <div id="game-toast" class="game-toast hidden"></div>
+
+    <!-- Bottom Controls & Quick Emotes Bar -->
+    <div class="hud-bottom">
+      <div class="controls-help" id="controls-help-text">
+        <span><kbd>WASD</kbd> Hareket</span>
+        <span><kbd>Sol Tık</kbd> / <kbd>Q</kbd> İşaret Ver (Ping)</span>
+        <span><kbd>R</kbd> Sıfırla</span>
+      </div>
+
+      <div class="emote-bar">
+        <span class="emote-title">Hızlı Çağrı:</span>
+        <button class="emote-btn" data-emote="Buraya gel! 👋"><kbd>1</kbd> Gel</button>
+        <button class="emote-btn" data-emote="Plakada bekle! 🛑"><kbd>2</kbd> Bekle</button>
+        <button class="emote-btn" data-emote="Küpü it! 📦"><kbd>3</kbd> Küp</button>
+        <button class="emote-btn" data-emote="Harika! ✨"><kbd>4</kbd> Süper</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEVEL COMPLETE / VICTORY MODAL -->
+  <div id="victory-overlay" class="overlay">
+    <div class="victory-card">
+      <div class="victory-icon" id="victory-icon">✨</div>
+      <h2 id="victory-title">Bölüm Tamamlandı!</h2>
+      <p id="victory-desc">Mükemmel takım çalışması! Sıradaki tapınak odası açıldı.</p>
+      <div class="btn-row center">
+        <button id="btn-victory-next" class="action-btn primary-glow">Sonraki Bölüme Geç →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
