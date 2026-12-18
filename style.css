@@ -442,6 +442,68 @@ body, html {
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
+.telemetry-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'Consolas', 'Segoe UI', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.telemetry-sep {
+  color: rgba(148, 163, 184, 0.45);
+}
+
+#fps-value {
+  color: #94a3b8;
+}
+
+.signal-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.signal-bars i {
+  display: block;
+  width: 3px;
+  border-radius: 1.5px;
+  background: rgba(148, 163, 184, 0.28);
+  transition: background 0.2s ease;
+}
+
+.signal-bars i:nth-child(1) { height: 4px; }
+.signal-bars i:nth-child(2) { height: 7px; }
+.signal-bars i:nth-child(3) { height: 10px; }
+.signal-bars i:nth-child(4) { height: 12px; }
+
+.signal-bars.good i {
+  background: #34d399;
+}
+
+.signal-bars.fair i:nth-child(1),
+.signal-bars.fair i:nth-child(2),
+.signal-bars.fair i:nth-child(3) {
+  background: #facc15;
+}
+
+.signal-bars.poor i:nth-child(1),
+.signal-bars.poor i:nth-child(2) {
+  background: #fb923c;
+}
+
+.signal-bars.bad i:nth-child(1) {
+  background: #ef4444;
+}
+
 .role-badge {
   font-size: 12px;
   font-weight: 700;

@@ -76,6 +76,8 @@ class CoopPuzzleGame {
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
     this.syncAccumulator = 0;
+    this._fpsFrames = 0;
+    this._fpsTimer = 0;
     this.clock = new THREE.Clock();
 
     this._bindInputs();
@@ -1370,8 +1372,46 @@ class CoopPuzzleGame {
       }
     }
 
+    this._fpsFrames += 1;
+    this._fpsTimer += dt;
+    if (this._fpsTimer >= 0.5) {
+      const fps = Math.round(this._fpsFrames / this._fpsTimer);
+      const fpsEl = document.getElementById('fps-value');
+      if (fpsEl) fpsEl.textContent = `${fps} FPS`;
+      this._fpsFrames = 0;
+      this._fpsTimer = 0;
+    }
+
     this._updateVisuals(dt, elapsed);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  _updatePingBadge(ms) {
+    const pingEl = document.getElementById('ping-value');
+    const barsEl = document.getElementById('signal-bars');
+    if (!pingEl || !barsEl) return;
+
+    if (ms === null) {
+      pingEl.textContent = '-- ms';
+      pingEl.style.color = '#94a3b8';
+      barsEl.className = 'signal-bars bad';
+      return;
+    }
+
+    pingEl.textContent = `${ms} ms`;
+    if (ms <= 60) {
+      pingEl.style.color = '#34d399';
+      barsEl.className = 'signal-bars good';
+    } else if (ms <= 130) {
+      pingEl.style.color = '#facc15';
+      barsEl.className = 'signal-bars fair';
+    } else if (ms <= 220) {
+      pingEl.style.color = '#fb923c';
+      barsEl.className = 'signal-bars poor';
+    } else {
+      pingEl.style.color = '#ef4444';
+      barsEl.className = 'signal-bars bad';
+    }
   }
 
   _broadcastWorldSnapshot() {
@@ -1411,6 +1451,11 @@ class CoopPuzzleGame {
       const badge = document.getElementById('net-badge');
       badge.textContent = '🔴 Bağlantı Koptu';
       badge.style.color = '#f87171';
+      this._updatePingBadge(null);
+    };
+
+    this.net.onPing = (ms) => {
+      this._updatePingBadge(ms);
     };
 
     this.net.onMessage = (msg) => {
@@ -1512,18 +1557,21 @@ class CoopPuzzleGame {
 
     if (this.net.role === 'both') {
       netBadge.textContent = '⌨️ Yerel 2 Kişi';
+      this._updatePingBadge(0);
       roleInd.className = 'role-badge dual';
       roleInd.textContent = 'Mavi + Turuncu';
       helpEl.innerHTML =
         '<span><kbd>WASD</kbd> Mavi</span><span><kbd>Oklar</kbd> Turuncu</span><span><kbd>Tab</kbd> Aktif Karakteri Değiştir</span><span><kbd>Sol Tık</kbd> İşaret</span>';
     } else if (this.net.role === 'p1') {
       netBadge.textContent = this.net.mode.startsWith('tab') ? '🟢 2-Sekme P2P' : `🟢 Oda: ${this.net.roomCode}`;
+      this._updatePingBadge(this.net.pingMs);
       roleInd.className = 'role-badge cyan';
       roleInd.textContent = 'Sen: Mavi (P1)';
       helpEl.innerHTML =
         '<span><kbd>WASD</kbd> / <kbd>Oklar</kbd> Hareket</span><span><kbd>Sol Tık</kbd> / <kbd>Q</kbd> İşaret Ver</span><span><kbd>R</kbd> Sıfırla</span>';
     } else {
       netBadge.textContent = this.net.mode.startsWith('tab') ? '🟢 2-Sekme P2P' : `🟢 Oda: ${this.net.roomCode}`;
+      this._updatePingBadge(this.net.pingMs);
       roleInd.className = 'role-badge orange';
       roleInd.textContent = 'Sen: Turuncu (P2)';
       helpEl.innerHTML =

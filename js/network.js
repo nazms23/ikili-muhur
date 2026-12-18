@@ -21,11 +21,14 @@ export class NetworkManager {
     this.conn = null;
     this.bc = null;
     this.connected = false;
+    this.pingMs = null;
+    this._pingInterval = null;
 
     this.onConnected = null;
     this.onDisconnected = null;
     this.onMessage = null;
     this.onStatus = null;
+    this.onPing = null;
   }
 
   generateCode(len = 5) {
@@ -38,6 +41,11 @@ export class NetworkManager {
 
   cleanup() {
     this.connected = false;
+    this.pingMs = null;
+    if (this._pingInterval) {
+      clearInterval(this._pingInterval);
+      this._pingInterval = null;
+    }
     if (this.conn) {
       try { this.conn.close(); } catch (_) {}
       this.conn = null;
@@ -61,6 +69,32 @@ export class NetworkManager {
     if (this.onConnected) this.onConnected();
   }
 
+  _startPingLoop() {
+    if (this._pingInterval) clearInterval(this._pingInterval);
+    this.pingMs = null;
+    const sendProbe = () => {
+      if (!this.connected || this.mode === 'local-dual') return;
+      this.send({ type: '__net_ping', t: performance.now() });
+    };
+    setTimeout(sendProbe, 150);
+    this._pingInterval = setInterval(sendProbe, 1000);
+  }
+
+  _handleInternalPing(msg) {
+    if (!msg || typeof msg !== 'object') return false;
+    if (msg.type === '__net_ping') {
+      this.send({ type: '__net_pong', t: msg.t });
+      return true;
+    }
+    if (msg.type === '__net_pong' && typeof msg.t === 'number') {
+      const rtt = Math.max(1, Math.round(performance.now() - msg.t));
+      this.pingMs = this.pingMs === null ? rtt : Math.round(this.pingMs * 0.55 + rtt * 0.45);
+      if (this.onPing) this.onPing(this.pingMs);
+      return true;
+    }
+    return false;
+  }
+
   // Fast offline-capable Dual-Tab P2P via BroadcastChannel
   startTabRoom(existingCode = null) {
     this.cleanup();
@@ -73,10 +107,12 @@ export class NetworkManager {
     this.bc.onmessage = (ev) => {
       const msg = ev.data;
       if (!msg || typeof msg !== 'object') return;
+      if (this._handleInternalPing(msg)) return;
       if (msg.type === '__tab_hello' && this.role === 'p1') {
         this.bc.postMessage({ type: '__tab_ack' });
         if (!this.connected) {
           this.connected = true;
+          this._startPingLoop();
           if (this.onConnected) this.onConnected();
         }
         return;
@@ -84,6 +120,7 @@ export class NetworkManager {
       if (msg.type === '__tab_ack' && this.role === 'p2') {
         if (!this.connected) {
           this.connected = true;
+          this._startPingLoop();
           if (this.onConnected) this.onConnected();
         }
         return;
@@ -189,11 +226,13 @@ export class NetworkManager {
   _bindPeerConn(conn) {
     conn.on('open', () => {
       this.connected = true;
+      this._startPingLoop();
       if (this.onStatus) this.onStatus('🟢 Bağlantı kuruldu! Oyun başlıyor...');
       if (this.onConnected) this.onConnected();
     });
 
     conn.on('data', (data) => {
+      if (this._handleInternalPing(data)) return;
       if (data && data.type === 'full') {
         if (this.onStatus) this.onStatus('Bu oda zaten 2 kişiyle dolu!');
         conn.close();
